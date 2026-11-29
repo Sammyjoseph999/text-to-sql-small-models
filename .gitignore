@@ -1,0 +1,7 @@
+data/*.duckdb
+data/bird/
+__pycache__/
+.ipynb_checkpoints/
+.env
+results/raw/
+.DS_Store
