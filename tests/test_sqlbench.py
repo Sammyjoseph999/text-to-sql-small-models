@@ -76,3 +76,9 @@ def test_summary_helpers(tmp_path):
                                            '{"qid": "b", "correct": false, "correct_before_retry": false}\n')
     t = accuracy_table(load_runs(tmp_path)).set_index("condition")
     assert t.loc["with retry", "correct"] == 1 and t.loc["no retry", "correct"] == 0
+
+
+def test_schema_can_list_small_tables_in_full(db):
+    short, full = schema_text(db), schema_text(db, full_tables_up_to=20)
+    assert "FP.CPI.TOTL.ZG" not in short.split("CREATE TABLE observation")[0] or "all 6 rows" not in short
+    assert "all 6 rows" in full and "FP.CPI.TOTL.ZG" in full and "all 7 rows" in full

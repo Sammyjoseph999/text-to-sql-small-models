@@ -20,6 +20,9 @@ def main() -> None:
     ap.add_argument("model_dir")
     ap.add_argument("name")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--only", choices=["worldbank", "bird"])
+    ap.add_argument("--full-tables-up-to", type=int, default=0,
+                    help="list lookup tables with at most this many rows in full (0 = 3 example rows each)")
     args = ap.parse_args()
     chat = MLXChat(args.model_dir)
     out_dir = ROOT / "results" / "part_a"
@@ -31,8 +34,11 @@ def main() -> None:
                  lambda q: database_path(BIRD_DB, q["db_id"]), "SQLite"),
     }
     for set_name, (questions, db_of, dialect) in sets.items():
+        if args.only and set_name != args.only:
+            continue
         questions = questions[: args.limit] if args.limit else questions
-        path = out_dir / f"{args.name}_{set_name}.jsonl"
+        suffix = f"-full{args.full_tables_up_to}" if args.full_tables_up_to else ""
+        path = out_dir / f"{args.name}_{set_name}{suffix}.jsonl"
         done = {json.loads(l)["qid"] for l in path.read_text().splitlines()} if path.exists() else set()
         schemas = {}
         with path.open("a") as f:
@@ -40,7 +46,7 @@ def main() -> None:
                 if q["qid"] in done:
                     continue
                 db = db_of(q)
-                schemas.setdefault(str(db), schema_text(db))
+                schemas.setdefault(str(db), schema_text(db, full_tables_up_to=args.full_tables_up_to))
                 rec = to_record(answer(q, db, schemas[str(db)], dialect, chat, retry=True))
                 rec["difficulty"] = q.get("difficulty")
                 f.write(json.dumps(rec) + "\n")

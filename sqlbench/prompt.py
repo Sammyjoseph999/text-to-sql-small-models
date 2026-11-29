@@ -12,8 +12,10 @@ SYSTEM = ("You write one SQL query that answers the question. Use only the table
           "the schema. Return only the query in a ```sql code block.")
 
 
-def schema_text(db: str | Path, sample_rows: int = 3) -> str:
-    """CREATE statements plus a few example rows per table, read from the database itself."""
+def schema_text(db: str | Path, sample_rows: int = 3, full_tables_up_to: int = 0) -> str:
+    """CREATE statements plus a few example rows per table, read from the database itself.
+    Tables with at most `full_tables_up_to` rows are listed in full (lookup tables such as
+    a list of indicator codes)."""
     db = str(db)
     parts = []
     if db.endswith(".duckdb"):
@@ -21,8 +23,13 @@ def schema_text(db: str | Path, sample_rows: int = 3) -> str:
         tables = [r[0] for r in con.execute("SELECT table_name FROM information_schema.tables ORDER BY 1").fetchall()]
         for t in tables:
             ddl = con.execute("SELECT sql FROM duckdb_tables() WHERE table_name = ?", [t]).fetchone()[0]
-            rows = con.execute(f'SELECT * FROM "{t}" LIMIT {sample_rows}').fetchall()
-            parts.append(f"{ddl}\n-- example rows: {rows}")
+            n = con.execute(f'SELECT COUNT(*) FROM "{t}"').fetchone()[0]
+            if n <= full_tables_up_to:
+                all_rows = con.execute(f'SELECT * FROM "{t}"').fetchall()
+                parts.append(f"{ddl}\n-- all {n} rows: {all_rows}")
+            else:
+                rows = con.execute(f'SELECT * FROM "{t}" LIMIT {sample_rows}').fetchall()
+                parts.append(f"{ddl}\n-- example rows: {rows}")
         con.close()
     else:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
