@@ -63,3 +63,16 @@ def test_harness_with_a_fake_model_and_retry(db):
     assert a.retried and not a.correct_before_retry and a.correct and a.prompt_tokens == 20
     b = answer(q, db, schema_text(db), "DuckDB", lambda m: ("```sql\nSELECT valu FROM observation\n```", 1, 1))
     assert not b.correct and b.error and not b.retried
+
+
+def test_summary_helpers(tmp_path):
+    from sqlbench.summary import accuracy_table, error_type, load_runs, wilson
+    lo, hi = wilson(10, 100)
+    assert lo == pytest.approx(0.0552, abs=1e-3) and hi == pytest.approx(0.1744, abs=1e-3)
+    assert error_type(None, True) == "correct" and error_type(None, False) == "ran, wrong result"
+    assert error_type("OperationalError: no such column: x", False) == "unknown column"
+    assert error_type("ParserException: Parser Error: syntax error", False) == "syntax error"
+    (tmp_path / "m-1_wb.jsonl").write_text('{"qid": "a", "correct": true, "correct_before_retry": false}\n'
+                                           '{"qid": "b", "correct": false, "correct_before_retry": false}\n')
+    t = accuracy_table(load_runs(tmp_path)).set_index("condition")
+    assert t.loc["with retry", "correct"] == 1 and t.loc["no retry", "correct"] == 0
