@@ -51,3 +51,35 @@ def test_long_cells_are_shortened_only_when_asked(tmp_path):
     con.close()
     assert "x" * 500 in schema_text(tmp_path / "long.sqlite")
     assert "x" * 101 not in schema_text(tmp_path / "long.sqlite", max_cell=100)
+
+
+def test_mlx_adapter_converts_to_the_same_update(tmp_path):
+    import json
+    import numpy as np
+    from safetensors.numpy import load_file, save_file
+    from sqlbench.convert import mlx_to_peft
+    rng = np.random.default_rng(0)
+    a, b, x = (rng.normal(size=s).astype("float32") for s in ((6, 2), (2, 5), (3, 6)))
+    path = "model.layers.12.self_attn.q_proj"
+    save_file({f"{path}.lora_a": a, f"{path}.lora_b": b}, tmp_path / "adapters.safetensors")
+    (tmp_path / "adapter_config.json").write_text(json.dumps({"lora_parameters": {"rank": 2, "scale": 2.0}}))
+    cfg = mlx_to_peft(tmp_path, tmp_path / "peft", "base")
+    t = load_file(tmp_path / "peft" / "adapter_model.safetensors")
+    A, B = (t[f"base_model.model.{path}.lora_{k}.weight"] for k in "AB")
+    assert A.shape == (2, 6) and B.shape == (5, 2) and cfg["layers_to_transform"] == [12]
+    assert np.allclose(cfg["lora_alpha"] / cfg["r"] * x @ A.T @ B.T, 2.0 * x @ a @ b, atol=1e-5)
+
+
+def test_execution_reward(tmp_path):
+    import sqlite3
+    from sqlbench.reward import execution_reward
+    db = tmp_path / "d.sqlite"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE t (x INTEGER)")
+    con.executemany("INSERT INTO t VALUES (?)", [(1,), (2,)])
+    con.commit(); con.close()
+    reward = execution_reward(lambda d: tmp_path / f"{d}.sqlite")
+    say = lambda sql: [{"role": "assistant", "content": f"```sql\n{sql}\n```"}]
+    sqls = ["SELECT x FROM t ORDER BY x DESC", "SELECT x FROM t LIMIT 1", "SELECT y FROM t", "DROP TABLE t"]
+    got = reward(completions=[say(s) for s in sqls], db_id=["d"] * 4, gold_sql=["SELECT x FROM t"] * 4)
+    assert got == [1.0, 0.1, 0.0, 0.0]
