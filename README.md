@@ -31,13 +31,13 @@ LoRA (rank 16, last 16 layers) with `mlx-lm`, on 5,108 examples from BIRD's filt
 
 ## Status
 
-Parts A and B done. Part C's notebook is written and tested at small scale; its full run on a GPU is still to do.
+Parts A and B done. Part C's full run is under way.
 
 ## Part C: training on results
 
 [`part_c_grpo_colab.ipynb`](part_c_grpo_colab.ipynb) continues from part B's adapter with GRPO: the model writes 8 queries per question, each is executed, and those returning the right rows are reinforced (reward 1 for the right rows, 0.1 for a query that only runs, 0 for an error). It trains on 2,338 BIRD training questions whose databases are under 20 MB, then tests the original model, part B and part C on BIRD 2024 with the same code. In a check on 40 training questions, part B's model got some but not all of its 8 tries right on 26, which is what this method needs to learn from.
 
-`scripts/build_grpo_bundle.py` makes the one file to upload to Google Drive; the notebook's first cell explains the rest.
+It runs in Colab or on an Apple laptop with 24 GB of memory (`scripts/run_part_c.py`, same settings). For Colab, `scripts/build_grpo_bundle.py` makes the one file to upload to Google Drive, and the notebook's first cell explains the rest.
 
 ## Plan
 
