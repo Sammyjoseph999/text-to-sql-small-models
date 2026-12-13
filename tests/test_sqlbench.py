@@ -89,3 +89,13 @@ def test_same_set_is_birds_rule():
     from sqlbench.execute import same_set
     assert same_set([(1,), (1,)], [(1,)]) and not same_result([(1,), (1,)], [(1,)])
     assert not same_set([(1.00001,)], [(1.0,)]) and not same_set(None, [])
+
+
+def test_paired_counts_repeated_questions_once():
+    import pandas as pd
+    from sqlbench.summary import paired
+    rows = [("new", "a", True), ("new", "a", True), ("new", "b", False), ("new", "c", True),
+            ("old", "a", False), ("old", "a", False), ("old", "b", True), ("old", "c", True)]
+    df = pd.DataFrame(rows, columns=["model", "qid", "correct"]).assign(set="s")
+    r = paired(df, "s", "new", "old")
+    assert (r["questions"], r["gained"], r["lost"], r["p"]) == (3, 1, 1, 1.0)

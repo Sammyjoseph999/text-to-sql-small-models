@@ -1,0 +1,18 @@
+# Part B: LoRA on Qwen2.5-Coder-1.5B-Instruct (4-bit), run with scripts/train_lora.sh
+train: true
+data: data/lora
+adapter_path: adapters/qwen-coder-1.5b-bird
+fine_tune_type: lora
+mask_prompt: true        # the loss covers only the SQL answer
+num_layers: 16
+lora_parameters: {rank: 16, scale: 2.0, dropout: 0.05}
+batch_size: 2
+grad_checkpoint: true
+max_seq_length: 4096
+learning_rate: 0.0001
+iters: 5108              # 5,108 examples, batch 2: two passes over the data
+steps_per_report: 50
+steps_per_eval: 500
+val_batches: 100
+save_every: 500
+seed: 0

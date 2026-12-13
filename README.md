@@ -4,31 +4,38 @@
 
 ![Accuracy](images/accuracy.png)
 
-## Results (part A)
+## Results
 
-Qwen2.5-Coder-Instruct, 4-bit, run locally with MLX on an Apple M5 Pro laptop. Execution accuracy with one retry on errors (95% Wilson intervals):
+Qwen2.5-Coder-Instruct, 4-bit, run locally with MLX on an Apple M5 Pro laptop. "Tuned" is the 1.5B model after a LoRA fine-tune on the same laptop. Execution accuracy with one retry on errors (95% Wilson intervals):
 
-| Question set | 1.5B | 7B |
-|---|---|---|
-| BIRD mini-dev, SQLite, 2026 revision (500) | 1.0% [0.4, 2.3] | 9.4% [7.1, 12.3] |
-| World Bank (30), three example rows per table | 6.7% [1.8, 21.3] | 40% [25, 58] |
-| World Bank (30), small lookup tables shown in full | 10% [3.5, 25.6] | **70%** [52, 83] |
-| Failed queries fixed by the error retry | 0 of 301 | 2 of 113 |
+| Question set | 1.5B | 1.5B tuned | 7B |
+|---|---|---|---|
+| BIRD mini-dev 2024 (500) | 22.2% [18.8, 26.0] | **28.2%** [24.4, 32.3] | 48.8% [44.4, 53.2] |
+| BIRD mini-dev 2026, much harder (500) | 1.0% [0.4, 2.3] | 1.2% [0.6, 2.6] | 9.4% [7.1, 12.3] |
+| World Bank (30), three example rows per table | 6.7% [1.8, 21.3] | 10% [3.5, 25.6] | 40% [25, 58] |
+| World Bank (30), small lookup tables shown in full | 10% [3.5, 25.6] | 13% [5.3, 29.7] | **70%** [52, 83] |
 
-- **Showing the model the values it needs matters more than retrying.** Listing the six indicator codes lifts the 7B model from 40% to 70% (10 questions gained, 1 lost; McNemar p = 0.01). Without them, 10 of its 18 wrong answers return no rows, mostly because it filters on an indicator name or code that does not match the data.
-- **Retrying on an error barely helps.** Most wrong answers run fine and return the wrong rows, which no error message can flag; of the queries that did fail, the 1.5B model fixed none and the 7B model 2.
-- **Size matters a lot at this scale.** The 7B model is 4 to 9 times as accurate. On BIRD's 2026 revision (460 of 500 questions rated challenging) both are low; BIRD's own published baselines for it are low even for much larger models.
-- **The 1.5B model writes the wrong dialect.** About half its DuckDB answers use MySQL-style backtick quoting, which DuckDB rejects; the 7B model never does.
+By BIRD's own, slightly looser rule, the 2024 scores are 24.0%, 31.4% and 52.4%.
 
-**Limits.** One greedy run per question and one prompt format (not BIRD's official prompts, so not directly comparable with its leaderboard); 30 World Bank questions give wide intervals.
+- **The fine-tune helps, but doesn't close the gap.** On BIRD 2024 the tuned model gains 71 questions and loses 41 (McNemar p = 0.006). It still trails the untouched 7B model by 21 points.
+- **The gain doesn't carry over.** There is no measurable change on BIRD's harder 2026 questions or on the World Bank database. The training data is all SQLite, and the tuned model still writes backtick quoting that DuckDB rejects.
+- **It learned to write queries that run more than queries that are right.** On BIRD 2024, made-up column names fall from 194 to 115, while answers that run but return the wrong rows rise from 170 to 218.
+- **Showing the model the values it needs matters a lot for the 7B model.** Listing the six indicator codes lifts it from 40% to 70% (10 questions gained, 1 lost; p = 0.01).
+- **One retry with the error message helps a little, where the questions are within reach.** On BIRD 2024 it adds 1 to 2 points. The small model mostly ignores the error: it repeats the same query 174 times out of 257. On the other sets the retry fixes almost nothing.
+
+**Limits.** One fine-tuning run with one seed and one set of settings. BIRD reports Qwen2.5-3B going from 26% to 46% on mini-dev after training on the same data with a different prompt and recipe, so more is possible. One greedy run per question and one prompt format, not BIRD's official one, so scores are not directly comparable with its leaderboard. BIRD's questions are public and may have been in the models' pretraining data. 30 World Bank questions give wide intervals.
+
+## The fine-tune
+
+LoRA (rank 16, last 16 layers) with `mlx-lm`, on 5,108 examples from BIRD's filtered training set, with whole databases held out for validation (599 examples). No training database appears in the test sets. Two passes took just under three hours; validation loss stopped improving within the first. The version tested is the saved checkpoint with the lowest validation loss (step 1,500), a rule fixed before any test question was run. Settings are in `lora_config.yaml`.
 
 ## Status
 
-Part A done. Part B (LoRA fine-tune of the 1.5B model on the Mac) and part C (execution-reward reinforcement learning, as a Colab notebook) follow.
+Parts A and B done. Part C (execution-reward reinforcement learning, as a Colab notebook) follows.
 
 ## Plan
 
-1. **Part A.** Qwen2.5-Coder 1.5B and 7B (4-bit, MLX), with and without one retry that shows the model its SQL error, on BIRD mini-dev (SQLite) and on 30 questions written for a World Bank database.
+1. **Part A.** Qwen2.5-Coder 1.5B and 7B (4-bit, MLX), with and without one retry that shows the model its SQL error, on BIRD mini-dev (SQLite, 2024 and 2026 releases) and on 30 questions written for a World Bank database.
 2. **Part B.** LoRA fine-tune of the 1.5B model with mlx-lm on BIRD training data; compare.
 3. **Part C.** Reinforcement learning with an execution reward (GRPO), prepared as a Colab notebook because it needs a GPU.
 
@@ -38,12 +45,13 @@ Part A done. Part B (LoRA fine-tune of the 1.5B model on the Mac) and part C (ex
 
 ## Data
 
-- [BIRD mini-dev](https://github.com/bird-bench/mini_dev) (Li et al.), CC BY-SA 4.0: questions from the 2026 revision on [Hugging Face](https://huggingface.co/datasets/birdsql/bird_mini_dev) (`data/bird/mini_dev_sqlite.jsonl`), SQLite databases from BIRD's official `minidev.zip` (801 MB, not stored in this repository).
+- [BIRD mini-dev](https://github.com/bird-bench/mini_dev) (Li et al.), CC BY-SA 4.0: 2026 questions from [Hugging Face](https://huggingface.co/datasets/birdsql/bird_mini_dev); 2024 questions and the SQLite databases from BIRD's official `minidev.zip` (801 MB).
+- [BIRD filtered training set](https://huggingface.co/datasets/birdsql/bird23-train-filtered), CC BY-SA 4.0: 6,601 questions, with databases from BIRD's official `train.zip` (8.9 GB). None of the BIRD data is stored in this repository; `scripts/fetch_bird.sh` downloads it.
 - Models: `mlx-community/Qwen2.5-Coder-1.5B-Instruct-4bit` and `-7B-Instruct-4bit`, Apache 2.0.
 
 ## Scoring
 
-A prediction is correct if it returns the same rows as the gold query (order ignored, floats to 4 decimals). Only single read-only SELECT statements are executed, with a timeout.
+A prediction is correct if it returns the same rows as the gold query (order ignored, floats to 4 decimals). `results/bird_rule.csv` holds the BIRD scores by BIRD's own rule as well, which compares sets of rows and so ignores duplicates. Only single read-only SELECT statements are executed, with a timeout.
 
 ## Running it
 
@@ -51,9 +59,19 @@ A prediction is correct if it returns the same rows as the gold query (order ign
 pip install -r requirements.txt
 PYTHONPATH=. python scripts/build_worldbank_db.py
 pytest -q
-# part A needs the BIRD mini-dev databases in data/bird/ and the two MLX models (see Data)
+
+# part A: needs the two MLX models (see Data)
+scripts/fetch_bird.sh
 PYTHONPATH=. python scripts/run_part_a.py PATH/TO/Qwen2.5-Coder-7B-Instruct-4bit qwen-coder-7b
+PYTHONPATH=. python scripts/run_part_a.py PATH/TO/Qwen2.5-Coder-7B-Instruct-4bit qwen-coder-7b --only bird2024
 PYTHONPATH=. python scripts/run_part_a.py PATH/TO/Qwen2.5-Coder-7B-Instruct-4bit qwen-coder-7b --only worldbank --full-tables-up-to 20
+
+# part B: about 40 GB of disk for the training databases, and three hours of training
+scripts/fetch_bird.sh train
+PYTHONPATH=. python scripts/prepare_lora_data.py PATH/TO/Qwen2.5-Coder-1.5B-Instruct-4bit data/bird/train/train_databases
+scripts/train_lora.sh PATH/TO/Qwen2.5-Coder-1.5B-Instruct-4bit
+# copy the checkpoint with the lowest validation loss to BEST/adapters.safetensors, beside adapter_config.json
+scripts/run_part_b.sh PATH/TO/Qwen2.5-Coder-1.5B-Instruct-4bit BEST
 ```
 
 ## License

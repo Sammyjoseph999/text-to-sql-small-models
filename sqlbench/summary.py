@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy.stats import binomtest
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -62,3 +63,13 @@ def accuracy_table(df: pd.DataFrame) -> pd.DataFrame:
 
 def uses_backticks(sql: str) -> bool:
     return "`" in sql
+
+
+def paired(df: pd.DataFrame, qset: str, new: str, old: str, col: str = "correct") -> dict:
+    """Same questions, two models: how many `new` gains and loses against `old`, with McNemar's
+    exact test. Repeated questions (BIRD's 2024 file lists two of them twice) count once."""
+    p = (df[df.set == qset].drop_duplicates(["model", "qid"])
+         .pivot(index="qid", columns="model", values=col)[[new, old]].dropna().astype(bool))
+    gained, lost = int((p[new] & ~p[old]).sum()), int((~p[new] & p[old]).sum())
+    pval = binomtest(gained, gained + lost).pvalue if gained + lost else 1.0
+    return {"set": qset, "new": new, "old": old, "questions": len(p), "gained": gained, "lost": lost, "p": pval}
