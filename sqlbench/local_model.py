@@ -6,10 +6,10 @@ from __future__ import annotations
 class MLXChat:
     """Callable: messages -> (text, prompt_tokens, completion_tokens). Greedy decoding."""
 
-    def __init__(self, path: str, max_tokens: int = 512):
+    def __init__(self, path: str, max_tokens: int = 512, adapter: str | None = None):
         from mlx_lm import load
 
-        self.model, self.tokenizer = load(path)
+        self.model, self.tokenizer = load(path, adapter_path=adapter)
         self.max_tokens = max_tokens
 
     def __call__(self, messages: list[dict]) -> tuple[str, int, int]:

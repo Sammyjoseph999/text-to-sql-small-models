@@ -61,6 +61,7 @@ def test_harness_with_a_fake_model_and_retry(db):
     fake = lambda msgs: (next(replies), 10, 5)
     a = answer(q, db, schema_text(db), "DuckDB", fake, retry=True)
     assert a.retried and not a.correct_before_retry and a.correct and a.prompt_tokens == 20
+    assert "valu " in a.first_sql and a.first_error and a.error is None
     b = answer(q, db, schema_text(db), "DuckDB", lambda m: ("```sql\nSELECT valu FROM observation\n```", 1, 1))
     assert not b.correct and b.error and not b.retried
 

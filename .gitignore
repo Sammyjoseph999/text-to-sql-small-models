@@ -6,3 +6,5 @@ __pycache__/
 results/raw/
 .DS_Store
 data/bird/minidev/
+data/lora/
+adapters/

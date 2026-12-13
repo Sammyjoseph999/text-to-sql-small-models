@@ -20,12 +20,14 @@ def main() -> None:
     ap.add_argument("model_dir")
     ap.add_argument("name")
     ap.add_argument("--limit", type=int)
-    ap.add_argument("--only", choices=["worldbank", "bird"])
+    ap.add_argument("--adapter", help="folder with LoRA weights from mlx_lm lora")
+    ap.add_argument("--out", default="part_a", help="sub-folder of results/")
+    ap.add_argument("--only", choices=["worldbank", "bird", "bird2024"])
     ap.add_argument("--full-tables-up-to", type=int, default=0,
                     help="list lookup tables with at most this many rows in full (0 = 3 example rows each)")
     args = ap.parse_args()
-    chat = MLXChat(args.model_dir)
-    out_dir = ROOT / "results" / "part_a"
+    chat = MLXChat(args.model_dir, adapter=args.adapter)
+    out_dir = ROOT / "results" / args.out
     out_dir.mkdir(parents=True, exist_ok=True)
     sets = {
         "worldbank": ([json.loads(l) for l in (ROOT / "data" / "wb_questions.jsonl").read_text().splitlines()],
@@ -33,6 +35,9 @@ def main() -> None:
         "bird": (load_questions(ROOT / "data" / "bird" / "mini_dev_sqlite.jsonl"),
                  lambda q: database_path(BIRD_DB, q["db_id"]), "SQLite"),
     }
+    if args.only == "bird2024":   # the original release, to compare this harness with published scores
+        sets["bird2024"] = (load_questions(BIRD_DB.parent / "mini_dev_sqlite.json"),
+                            lambda q: database_path(BIRD_DB, q["db_id"]), "SQLite")
     for set_name, (questions, db_of, dialect) in sets.items():
         if args.only and set_name != args.only:
             continue

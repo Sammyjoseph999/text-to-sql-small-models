@@ -23,6 +23,8 @@ class Attempt:
     seconds: float
     prompt_tokens: int
     completion_tokens: int
+    first_sql: str = ""          # the query before any retry
+    first_error: str | None = None
 
 
 def gold_rows(gold_sql: str, db) -> list[tuple]:
@@ -39,6 +41,7 @@ def answer(question: dict, db, schema: str, dialect: str, generate: Callable, re
     text, pt, ct = generate(msgs)
     sql = extract_sql(text)
     res = run(sql, db)
+    first_sql, first_error = sql, res.error
     gold = gold_rows(question["gold_sql"], db)
     first_ok = same_result(res.rows, gold)
     retried = False
@@ -49,7 +52,7 @@ def answer(question: dict, db, schema: str, dialect: str, generate: Callable, re
         sql = extract_sql(text2)
         res = run(sql, db)
     return Attempt(question["qid"], question["db_id"], sql, res.error, same_result(res.rows, gold), retried,
-                   first_ok, time.perf_counter() - t0, pt, ct)
+                   first_ok, time.perf_counter() - t0, pt, ct, first_sql, first_error)
 
 
 def to_record(a: Attempt) -> dict:
