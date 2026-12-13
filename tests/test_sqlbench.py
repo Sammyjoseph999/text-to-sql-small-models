@@ -83,3 +83,9 @@ def test_schema_can_list_small_tables_in_full(db):
     short, full = schema_text(db), schema_text(db, full_tables_up_to=20)
     assert "FP.CPI.TOTL.ZG" not in short.split("CREATE TABLE observation")[0] or "all 6 rows" not in short
     assert "all 6 rows" in full and "FP.CPI.TOTL.ZG" in full and "all 7 rows" in full
+
+
+def test_same_set_is_birds_rule():
+    from sqlbench.execute import same_set
+    assert same_set([(1,), (1,)], [(1,)]) and not same_result([(1,), (1,)], [(1,)])
+    assert not same_set([(1.00001,)], [(1.0,)]) and not same_set(None, [])

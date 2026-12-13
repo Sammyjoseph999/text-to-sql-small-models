@@ -41,3 +41,13 @@ def test_load_questions_reads_both_release_formats(tmp_path):
     (tmp_path / "a.json").write_text(json.dumps([rec], indent=1))
     (tmp_path / "b.jsonl").write_text(json.dumps(rec) + "\n")
     assert load_questions(tmp_path / "a.json") == load_questions(tmp_path / "b.jsonl")
+
+
+def test_long_cells_are_shortened_only_when_asked(tmp_path):
+    con = sqlite3.connect(tmp_path / "long.sqlite")
+    con.execute("CREATE TABLE t (a TEXT)")
+    con.execute("INSERT INTO t VALUES (?)", ["x" * 500])
+    con.commit()
+    con.close()
+    assert "x" * 500 in schema_text(tmp_path / "long.sqlite")
+    assert "x" * 101 not in schema_text(tmp_path / "long.sqlite", max_cell=100)

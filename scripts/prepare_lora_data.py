@@ -21,7 +21,8 @@ if __name__ == "__main__":
     args = ap.parse_args()
     tok = load_tokenizer(Path(args.model_dir))
     qs = load_training(ROOT / "data" / "bird" / "train" / "train_filtered.jsonl")
-    data, why = build(qs, lambda q: database_path(args.databases, q["db_id"]), schema_text,
+    data, why = build(qs, lambda q: database_path(args.databases, q["db_id"]),
+                      lambda db: schema_text(db, max_cell=100),
                       lambda m: len(tok.encode(tok.apply_chat_template(m, tokenize=False))), args.max_tokens)
     out = ROOT / "data" / "lora"
     out.mkdir(parents=True, exist_ok=True)

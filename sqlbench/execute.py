@@ -77,3 +77,9 @@ def same_result(predicted: list[tuple] | None, gold: list[tuple], digits: int = 
         return False
     norm = lambda rows: Counter(tuple(_norm(v, digits) for v in r) for r in rows)
     return norm(predicted) == norm(gold)
+
+
+def same_set(predicted: list[tuple] | None, gold: list[tuple]) -> bool:
+    """BIRD's published rule: equal as sets of rows, so duplicates are ignored and floats must
+    match exactly. Kept beside `same_result` so scores can be compared with published ones."""
+    return predicted is not None and set(predicted) == set(gold)

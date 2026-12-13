@@ -27,8 +27,9 @@ class Attempt:
     first_error: str | None = None
 
 
-def gold_rows(gold_sql: str, db) -> list[tuple]:
-    r = run(gold_sql, db)
+def gold_rows(gold_sql: str, db, timeout: float = 600.0) -> list[tuple]:
+    """Gold queries get a long limit: one in BIRD's 2024 release needs over a minute."""
+    r = run(gold_sql, db, timeout=timeout)
     if r.error:
         raise ValueError(f"gold SQL fails: {r.error}")
     return r.rows

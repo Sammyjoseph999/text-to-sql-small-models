@@ -12,10 +12,17 @@ SYSTEM = ("You write one SQL query that answers the question. Use only the table
           "the schema. Return only the query in a ```sql code block.")
 
 
-def schema_text(db: str | Path, sample_rows: int = 3, full_tables_up_to: int = 0) -> str:
+def schema_text(db: str | Path, sample_rows: int = 3, full_tables_up_to: int = 0,
+                max_cell: int | None = None) -> str:
     """CREATE statements plus a few example rows per table, read from the database itself.
     Tables with at most `full_tables_up_to` rows are listed in full (lookup tables such as
-    a list of indicator codes)."""
+    a list of indicator codes). `max_cell` shortens longer text values in the example rows."""
+    def short(rows):
+        if max_cell is None:
+            return rows
+        return [tuple(str(v)[:max_cell] + "..." if isinstance(v, (str, bytes)) and len(v) > max_cell else v
+                      for v in r) for r in rows]
+
     db = str(db)
     parts = []
     if db.endswith(".duckdb"):
@@ -29,13 +36,13 @@ def schema_text(db: str | Path, sample_rows: int = 3, full_tables_up_to: int = 0
                 parts.append(f"{ddl}\n-- all {n} rows: {all_rows}")
             else:
                 rows = con.execute(f'SELECT * FROM "{t}" LIMIT {sample_rows}').fetchall()
-                parts.append(f"{ddl}\n-- example rows: {rows}")
+                parts.append(f"{ddl}\n-- example rows: {short(rows)}")
         con.close()
     else:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         for name, ddl in con.execute("SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name"):
             rows = con.execute(f'SELECT * FROM "{name}" LIMIT {sample_rows}').fetchall()
-            parts.append(f"{ddl}\n-- example rows: {rows}")
+            parts.append(f"{ddl}\n-- example rows: {short(rows)}")
         con.close()
     return "\n\n".join(parts)
 
