@@ -83,3 +83,22 @@ def test_execution_reward(tmp_path):
     sqls = ["SELECT x FROM t ORDER BY x DESC", "SELECT x FROM t LIMIT 1", "SELECT y FROM t", "DROP TABLE t"]
     got = reward(completions=[say(s) for s in sqls], db_id=["d"] * 4, gold_sql=["SELECT x FROM t"] * 4)
     assert got == [1.0, 0.1, 0.0, 0.0]
+
+
+def test_generating_in_parts_returns_every_prompt_in_order():
+    import pytest
+    torch = pytest.importorskip("torch")
+    from types import SimpleNamespace
+    from sqlbench.hf_model import generate_in_parts
+    sizes = []
+
+    def generate(input_ids, attention_mask, extra):
+        sizes.append(len(input_ids))
+        return torch.cat([input_ids, input_ids[:, :1].repeat(1, extra + len(sizes))], dim=1)   # each part longer
+
+    model = SimpleNamespace(generate=generate, generation_config=SimpleNamespace(pad_token_id=-1))
+    generate_in_parts(model, 2)
+    ids = torch.arange(5).unsqueeze(1).repeat(1, 3)
+    out = model.generate(input_ids=ids, attention_mask=torch.ones_like(ids), extra=1)
+    assert sizes == [2, 2, 1] and out.shape == (5, 7)
+    assert out[:, 0].tolist() == [0, 1, 2, 3, 4] and out[0].tolist() == [0] * 5 + [-1] * 2

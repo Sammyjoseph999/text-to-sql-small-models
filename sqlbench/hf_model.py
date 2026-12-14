@@ -1,4 +1,4 @@
-"""Batched greedy generation and scoring with transformers, for machines with an NVIDIA GPU."""
+"""Batched greedy generation and scoring with transformers, on an NVIDIA or Apple GPU."""
 
 from __future__ import annotations
 
