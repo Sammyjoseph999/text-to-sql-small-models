@@ -53,3 +53,26 @@ def evaluate(model, tok, questions: list[dict], db_of: Callable, out: str | Path
     print()
     model.train(was_training)
     return [json.loads(l) for l in out.read_text().splitlines()]
+
+
+def generate_in_parts(model, size: int, log: Callable | None = None) -> None:
+    """Make `model.generate` handle at most `size` prompts at a time. GRPO asks for every sampled query
+    of a step at once, which runs out of memory on long prompts; each query is sampled independently,
+    so splitting the batch changes the memory needed and not the method."""
+    whole = model.generate
+
+    def generate(input_ids=None, attention_mask=None, **kwargs):
+        outs = []
+        if torch.backends.mps.is_available():
+            torch.mps.empty_cache()   # hand back what the last training pass left cached
+        for i in range(0, len(input_ids), size):
+            outs.append(whole(input_ids=input_ids[i:i + size], attention_mask=attention_mask[i:i + size], **kwargs))
+            if torch.backends.mps.is_available():
+                if log:
+                    log(torch.mps.current_allocated_memory() / 2**30, torch.mps.driver_allocated_memory() / 2**30)
+                torch.mps.empty_cache()
+        longest = max(o.shape[1] for o in outs)
+        pad = model.generation_config.pad_token_id
+        return torch.cat([torch.nn.functional.pad(o, (0, longest - o.shape[1]), value=pad) for o in outs])
+
+    model.generate = generate

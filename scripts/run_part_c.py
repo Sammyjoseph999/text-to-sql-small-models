@@ -16,7 +16,7 @@ from transformers.trainer_utils import get_last_checkpoint
 from trl import GRPOConfig, GRPOTrainer
 
 from sqlbench.bird import database_path, load_questions
-from sqlbench.hf_model import evaluate
+from sqlbench.hf_model import evaluate, generate_in_parts
 from sqlbench.reward import execution_reward
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -64,12 +64,12 @@ if __name__ == "__main__":
         max_completion_length=256, mask_truncated_completions=True, temperature=1.0, loss_type="grpo", beta=0.0,
         gradient_checkpointing=True, bf16=True, warmup_steps=min(10, args.steps // 10),
         lr_scheduler_type="constant_with_warmup", logging_steps=5 if args.steps > 10 else 1,
-        save_steps=25, save_total_limit=2, report_to="none", dataloader_pin_memory=False)
+        save_steps=10, save_total_limit=2, report_to="none", dataloader_pin_memory=False)
     trainer = GRPOTrainer(model=model, args=config, train_dataset=data, processing_class=tok,
                           reward_funcs=execution_reward(train_db))
+    generate_in_parts(model, 8, lambda now, held: print(f"memory GB {now:.1f} in use, {held:.1f} held", flush=True))
     last = get_last_checkpoint(str(checkpoints)) if checkpoints.exists() and not args.longest_first else None
     trainer.train(resume_from_checkpoint=last)
-    print("peak memory, GB:", round(torch.mps.driver_allocated_memory() / 2**30, 1), flush=True)
     if not args.longest_first:
         trainer.save_model(str(ROOT / "adapters" / "qwen-coder-1.5b-bird-grpo"))
         (results / "training_log.json").write_text(json.dumps(trainer.state.log_history))
