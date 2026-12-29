@@ -1,5 +1,5 @@
 """Write data/wb_questions.jsonl: questions over the World Bank database with gold SQL.
-Written by hand; each gold query is checked to run and return rows (tests/test_questions.py)."""
+Written with a language model's help; each gold query is checked to run and return rows (tests/test_sqlbench.py)."""
 
 import json
 from pathlib import Path

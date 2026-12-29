@@ -61,7 +61,7 @@ It runs on an Apple laptop with 24 GB of memory (`scripts/run_part_c.py`). [`par
 
 ## The World Bank database
 
-`data/worldbank_indicators.csv` (from the [east-africa-economic-indicators](https://github.com/Sammyjoseph999/east-africa-economic-indicators) project; World Bank data, CC BY 4.0) is stored in long form in DuckDB: `country` (with an `is_aggregate` flag for Sub-Saharan Africa), `indicator`, and one row per `observation`. The 30 questions (`data/wb_questions.jsonl`, 8 easy, 11 medium, 11 hard) need joins, ranking, growth between years, window functions and weighted averages, and several test whether the model leaves out the regional aggregate.
+`data/worldbank_indicators.csv` (from the [east-africa-economic-indicators](https://github.com/Sammyjoseph999/east-africa-economic-indicators) project; World Bank data, CC BY 4.0) is stored in long form in DuckDB: `country` (with an `is_aggregate` flag for Sub-Saharan Africa), `indicator`, and one row per `observation`. The 30 questions and their reference queries (`data/wb_questions.jsonl`, 8 easy, 11 medium, 11 hard) were written with a language model's help. Tests check that every reference query runs and returns rows, which does not prove that each one is right. The questions need joins, ranking, growth between years, window functions and weighted averages, and several test whether the model leaves out the regional aggregate.
 
 ## Data
 
